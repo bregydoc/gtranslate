@@ -25,7 +25,7 @@ const (
 )
 
 func translate(text, from, to string, withVerification bool, tries int, delay time.Duration) (string, error) {
-	if tries == 0 {
+	if tries <= 0 {
 		tries = defaultNumberOfRetries
 	}
 
@@ -93,11 +93,14 @@ func translate(text, from, to string, withVerification bool, tries int, delay ti
 			break
 		}
 
-		if r.StatusCode == http.StatusForbidden {
-			tries--
-			time.Sleep(delay)
+		r.Body.Close()
+		tries--
+		if r.StatusCode != http.StatusForbidden || tries == 0 {
+			return "", errBadRequest
 		}
+		time.Sleep(delay)
 	}
+	defer r.Body.Close()
 
 	raw, err := ioutil.ReadAll(r.Body)
 	if err != nil {
